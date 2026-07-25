@@ -23,6 +23,16 @@ function scoreColor(score: number): string {
   return viz.seq[idx];
 }
 
+/** ECharts refuses to render a heatmap without a visualMap (dev-build assert),
+ *  so mirror scoreColor's quantization as hidden pieces — same ramp, same
+ *  bucket edges, so cell fills stay identical to the per-item itemStyle. */
+const SEQ_STEP = 100 / (viz.seq.length - 1);
+const SEQ_PIECES = viz.seq.map((color, i) => ({
+  color,
+  ...(i > 0 ? { min: (i - 0.5) * SEQ_STEP } : {}),
+  ...(i < viz.seq.length - 1 ? { max: (i + 0.5) * SEQ_STEP } : {}),
+}));
+
 export default function OverviewPage() {
   const { data, error, loading } = useApi<OverviewResponse>("/dashboard/overview");
 
@@ -40,6 +50,13 @@ export default function OverviewPage() {
   const heatmapOption: EChartsOption = {
     ...baseOption(),
     grid: { left: 90, right: 16, top: 8, bottom: 48 },
+    visualMap: {
+      type: "piecewise",
+      show: false,
+      dimension: 2,
+      seriesIndex: 0,
+      pieces: SEQ_PIECES,
+    },
     xAxis: {
       type: "category",
       data: years.map(String),
