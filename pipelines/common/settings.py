@@ -9,6 +9,12 @@ unless explicitly overridden.
 from __future__ import annotations
 
 import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+ROOT = Path(__file__).resolve().parents[2]
+load_dotenv(ROOT / ".env")
 
 
 def database_url() -> str:
@@ -21,22 +27,29 @@ def database_url() -> str:
 def tei_embed_url() -> str:
     return os.environ.get("PIPELINES_TEI_EMBED_URL", "http://localhost:8081")
 
+# AWS S3
+def aws_region() -> str:
+    return os.environ.get("AWS_REGION", "ap-southeast-1")
 
-def minio_endpoint() -> str:
-    # host:port, no scheme (MinIO SDK style)
-    return os.environ.get("PIPELINES_MINIO_ENDPOINT", "localhost:9000")
+
+def aws_access_key_id() -> str:
+    return os.environ.get("AWS_ACCESS_KEY_ID", "mock-access-key")
 
 
-def minio_credentials() -> tuple[str, str]:
-    return (
-        os.environ.get("MINIO_ROOT_USER", "mission3-minio"),
-        os.environ.get("MINIO_ROOT_PASSWORD", "change-me-minio"),
-    )
+def aws_secret_access_key() -> str:
+    return os.environ.get("AWS_SECRET_ACCESS_KEY", "mock-secret-key")
+
+
+def aws_endpoint_url() -> str | None:
+    endpoint = os.environ.get("AWS_ENDPOINT_URL", "")
+    return endpoint or None
+
+def aws_session_token() -> str:
+    return os.environ.get("AWS_SESSION_TOKEN", "")
 
 
 def corpus_bucket() -> str:
-    return os.environ.get("MINIO_BUCKET_CORPUS", "corpus")
-
+    return os.environ.get("S3_BUCKET_CORPUS", "mission3-corpus")
 
 def vllm_base_url() -> str:
     # local end of the SSH tunnel to the LANTA compute node (ephemeral by design)

@@ -15,13 +15,13 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
-from minio.error import S3Error
+from botocore.exceptions import ClientError
 from sqlalchemy import select
 
 from app.core.dependencies import SessionDep, get_current_user
 from app.core.settings import get_settings
 from app.db.models import Document
-from app.services.storage import get_minio_client
+import boto3
 
 router = APIRouter(
     prefix="/documents", tags=["documents"], dependencies=[Depends(get_current_user)]
@@ -37,20 +37,39 @@ async def get_document_file(document_id: uuid.UUID, session: SessionDep) -> Stre
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="ไม่พบเอกสาร")
 
     settings = get_settings()
-    client = get_minio_client()
+    client = boto3.client(
+    "s3",
+    aws_access_key_id=settings.aws_access_key_id,
+    aws_secret_access_key=settings.aws_secret_access_key,
+    aws_session_token=settings.aws_session_token,
+    region_name=settings.aws_region,
+    )
     try:
-        resp = client.get_object(settings.minio_bucket_corpus, doc.minio_key)
-    except S3Error as e:
+        print("Opening:", repr(doc.minio_key))
+        resp = client.get_object(
+            Bucket=settings.s3_bucket_corpus,
+            Key=doc.minio_key,
+        )
+    except ClientError:
         raise HTTPException(
-            status.HTTP_502_BAD_GATEWAY, detail="ไม่สามารถดึงไฟล์เอกสารต้นฉบับได้"
-        ) from e
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="ไม่สามารถดึงไฟล์เอกสารต้นฉบับได้",
+    )
+    
 
     def iterfile():
+        body = resp["Body"]
         try:
-            yield from resp.stream(64 * 1024)
+            while True:
+                chunk = body.read(64 * 1024)
+                if not chunk:
+                    break
+                yield chunk
+        except Exception as e:
+            print("STREAM ERROR:", repr(e))
+            raise
         finally:
-            resp.close()
-            resp.release_conn()
+            body.close()
 
     # HTTP headers are latin-1; Thai filenames (most of the corpus) must go in
     # the RFC 5987 filename* parameter, with a plain-ASCII fallback filename.

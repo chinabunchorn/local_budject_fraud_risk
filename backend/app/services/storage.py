@@ -11,17 +11,19 @@ from __future__ import annotations
 
 from functools import lru_cache
 
-from minio import Minio
+import boto3
 
 from app.core.settings import get_settings
 
 
 @lru_cache
-def get_minio_client() -> Minio:
+def get_s3_client():
     s = get_settings()
-    return Minio(
-        s.minio_endpoint,
-        access_key=s.minio_access_key,
-        secret_key=s.minio_secret_key,
-        secure=False,
+
+    return boto3.client(
+        "s3",
+        region_name=s.aws_region,
+        aws_access_key_id=s.aws_access_key_id,
+        aws_secret_access_key=s.aws_secret_access_key,
+        aws_session_token=s.aws_session_token,
     )

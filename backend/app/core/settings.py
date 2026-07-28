@@ -37,19 +37,32 @@ class Settings(BaseSettings):
     dashboard_cache_ttl_seconds: int = Field(
         default=300, validation_alias="DASHBOARD_CACHE_TTL_SECONDS"
     )
-    # Bare host:port (no scheme), matching pipelines/common/settings.py's
-    # PIPELINES_MINIO_ENDPOINT convention — the compose-internal MINIO_ENDPOINT
-    # (http://minio:9000) is a different shape and not read here.
-    minio_endpoint: str = Field(
-        default="localhost:9000", validation_alias="BACKEND_MINIO_ENDPOINT"
+
+    # S3 migration
+    aws_region: str = Field(
+    default="ap-southeast-1",
+    validation_alias="AWS_REGION",
     )
-    minio_access_key: str = Field(
-        default="mission3-minio", validation_alias="MINIO_ROOT_USER"
+
+    aws_access_key_id: str = Field(
+    default="mock-access-key",
+    validation_alias="AWS_ACCESS_KEY_ID",
     )
-    minio_secret_key: str = Field(
-        default="change-me-minio", validation_alias="MINIO_ROOT_PASSWORD"
+
+    aws_secret_access_key: str = Field(
+    default="mock-secret-key",
+    validation_alias="AWS_SECRET_ACCESS_KEY",
     )
-    minio_bucket_corpus: str = Field(default="corpus", validation_alias="MINIO_BUCKET_CORPUS")
+
+    s3_bucket_corpus: str = Field(
+    default="mission3-corpus",
+    validation_alias="S3_BUCKET_CORPUS",
+    )
+
+    aws_session_token: str = Field(
+    default="",
+    validation_alias="AWS_SESSION_TOKEN",
+    )
 
     # ---- Phase 4 live RAG chatbot -------------------------------------------
     # The local end of the SSH tunnel to the active LANTA compute node. Ephemeral

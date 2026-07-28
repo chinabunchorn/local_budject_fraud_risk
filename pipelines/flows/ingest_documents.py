@@ -22,11 +22,11 @@ from __future__ import annotations
 import hashlib
 import json
 import tempfile
+import boto3
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from minio import Minio
 from prefect import flow, get_run_logger, task
 from sqlalchemy import create_engine, text
 
@@ -36,8 +36,10 @@ from common.manifest import Manifest, ManifestDocument, parse_manifest
 from common.settings import (
     corpus_bucket,
     database_url,
-    minio_credentials,
-    minio_endpoint,
+    aws_access_key_id,
+    aws_secret_access_key,
+    aws_session_token,
+    aws_region,
     tei_embed_url,
 )
 from common.tei import TEIEmbedClient
@@ -53,9 +55,14 @@ def _default_extractor(pdf_path: Path) -> list[str]:
     return extract_pdf_pages(pdf_path)
 
 
-def _minio_client() -> Minio:
-    access_key, secret_key = minio_credentials()
-    return Minio(minio_endpoint(), access_key=access_key, secret_key=secret_key, secure=False)
+def _s3_client():
+    return boto3.client(
+        "s3",
+        aws_access_key_id=aws_access_key_id(),
+        aws_secret_access_key=aws_secret_access_key(),
+        aws_session_token=aws_session_token(),
+        region_name=aws_region(),
+    )
 
 
 @dataclass(frozen=True)
@@ -71,8 +78,14 @@ class DocumentPlan:
 def load_catalog() -> list[DocumentPlan]:
     """Read manifest.yaml and upsert the sub-district/project catalog."""
     engine = create_engine(database_url())
-    client = _minio_client()
-    raw = client.get_object(corpus_bucket(), MANIFEST_KEY).read().decode("utf-8")
+    client = _s3_client()
+
+    obj = client.get_object(
+        Bucket=corpus_bucket(),
+        Key=MANIFEST_KEY,
+    )
+
+    raw = obj["Body"].read().decode("utf-8")
     manifest: Manifest = parse_manifest(raw)
 
     def plan(doc: ManifestDocument, scope: str, **owner: str) -> DocumentPlan:
@@ -162,8 +175,14 @@ def _process_document(
     extractor: Extractor,
 ) -> str:
     logger = get_run_logger()
-    client = _minio_client()
-    pdf_bytes = client.get_object(corpus_bucket(), plan.minio_key).read()
+    client = _s3_client()
+
+    obj = client.get_object(
+        Bucket=corpus_bucket(),
+        Key=plan.minio_key,
+    )
+
+    pdf_bytes = obj["Body"].read()
     sha = hashlib.sha256(pdf_bytes).hexdigest()
     filename = plan.minio_key.rsplit("/", 1)[-1]
     # Basenames collide across projects (every project has a contract_summary.pdf),
